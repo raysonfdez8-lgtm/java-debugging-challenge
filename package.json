@@ -1,0 +1,9 @@
+{
+  "name": "java-debugging-challenge",
+  "version": "1.0.0",
+  "description": "An interactive Java debugging activity website with online code execution, automatic student progress tracking, and an Admin Dashboard.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.19.2", "pg": "^8.11.5" }
+}

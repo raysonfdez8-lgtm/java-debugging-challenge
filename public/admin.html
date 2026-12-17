@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard - Java Debugging Challenge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><h1>Admin Dashboard</h1><span id="summary"></span></header>
+<main>
+  <section id="login" class="card narrow">
+    <h2>Admin sign in</h2>
+    <label for="pw">Admin password</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <p><button id="loginBtn">Sign in</button></p>
+    <div id="loginMsg" class="msg err" role="alert"></div>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="actions">
+      <button id="refreshBtn" class="ghost">Refresh</button>
+      <button id="csvBtn" class="ghost">Download CSV</button>
+    </div>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Register no.</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>P5</th><th>Done</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal" role="dialog" aria-modal="true">
+  <div class="card">
+    <div class="actions"><h2 id="mTitle" style="margin:0;flex:1"></h2><button id="closeBtn" class="ghost">Close</button></div>
+    <div id="mBody"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let pw = sessionStorage.getItem('jdc_admin') || '', data = null;
+const fmt = d => d ? new Date(d).toLocaleString() : '';
+
+async function api(url) {
+  const r = await fetch(url, { headers: { 'x-admin-password': pw } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Request failed.');
+  return j;
+}
+
+async function load() {
+  data = await api('/api/admin/students');
+  $('login').hidden = true; $('dash').hidden = false;
+  const full = data.students.filter(s => s.programs.filter(p => p.completed).length === data.total).length;
+  $('summary').textContent = data.students.length + ' students, ' + full + ' finished all ' + data.total;
+  const tb = $('rows'); tb.innerHTML = '';
+  data.students.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    const cell = t => { const td = document.createElement('td'); if (t) td.textContent = t; tr.appendChild(td); return td; };
+    cell(i + 1); cell(s.name); cell(s.reg_no);
+    for (let n = 1; n <= data.total; n++) {
+      const p = s.programs.find(x => x.program_id === n), td = cell('');
+      const b = document.createElement('span');
+      if (p && p.completed) { b.className = 'badge good'; b.textContent = 'Done'; td.appendChild(b); const sm = document.createElement('small'); sm.textContent = fmt(p.completed_at); td.appendChild(sm); }
+      else if (p) { b.className = 'badge bad'; b.textContent = 'Tried (' + p.attempts + ')'; td.appendChild(b); }
+      else { b.className = 'badge wait'; b.textContent = 'Pending'; td.appendChild(b); }
+    }
+    cell(s.programs.filter(p => p.completed).length + '/' + data.total);
+    const td = cell(''); const v = document.createElement('button'); v.className = 'ghost'; v.textContent = 'View code';
+    v.onclick = () => openStudent(s); td.appendChild(v);
+    tb.appendChild(tr);
+  });
+}
+
+async function openStudent(s) {
+  $('mTitle').textContent = s.name + ' (' + s.reg_no + ')';
+  const body = $('mBody'); body.textContent = 'Loading...';
+  $('modal').classList.add('open');
+  try {
+    const subs = await api('/api/admin/students/' + s.id);
+    body.innerHTML = '';
+    if (!subs.length) { body.textContent = 'This student has not run any program yet.'; return; }
+    subs.forEach(x => {
+      const h = document.createElement('h3'); h.style.marginTop = '18px';
+      h.textContent = 'Program ' + x.program_id + (x.completed ? ' - Completed ' + fmt(x.completed_at) : ' - Not completed') + ' (attempts: ' + x.attempts + ', last run ' + fmt(x.updated_at) + ')';
+      const c = document.createElement('pre'); c.className = 'out'; c.textContent = x.code || '';
+      const o = document.createElement('pre'); o.className = 'out'; o.textContent = 'Output:\n' + (x.output || '(none)');
+      body.append(h, c, o);
+      if (x.error) { const e = document.createElement('pre'); e.className = 'out error'; e.textContent = 'Error:\n' + x.error; body.appendChild(e); }
+    });
+  } catch (e) { body.textContent = e.message; }
+}
+
+$('closeBtn').onclick = () => $('modal').classList.remove('open');
+$('refreshBtn').onclick = () => load().catch(e => alert(e.message));
+$('loginBtn').onclick = async () => {
+  pw = $('pw').value; $('loginMsg').textContent = '';
+  try { await load(); sessionStorage.setItem('jdc_admin', pw); } catch (e) { $('loginMsg').textContent = e.message; }
+};
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+
+$('csvBtn').onclick = () => {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const rows = [['Name', 'Register No', 'Registered at', ...Array.from({ length: data.total }, (_, i) => 'P' + (i + 1) + ' completed at'), 'Total done']];
+  data.students.forEach(s => {
+    const r = [s.name, s.reg_no, fmt(s.created_at)];
+    for (let n = 1; n <= data.total; n++) { const p = s.programs.find(x => x.program_id === n); r.push(p && p.completed ? fmt(p.completed_at) : 'Pending'); }
+    r.push(s.programs.filter(p => p.completed).length); rows.push(r);
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' }));
+  a.download = 'java-debugging-results.csv'; a.click();
+};
+
+if (pw) load().catch(() => { sessionStorage.removeItem('jdc_admin'); });
+</script>
+</body>
+</html>

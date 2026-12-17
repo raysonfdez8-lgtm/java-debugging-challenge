@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java Debugging Challenge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><h1>Java Debugging Challenge</h1><span id="who"></span></header>
+<main>
+  <section id="register" class="card narrow">
+    <h2>Join the challenge</h2>
+    <p>Enter your details to begin. You will fix five broken Java programs.</p>
+    <label for="name">Full name</label>
+    <input id="name" type="text" autocomplete="name">
+    <label for="regno">Register number</label>
+    <input id="regno" type="text" autocomplete="off">
+    <p><button id="startBtn">Start challenge</button></p>
+    <div id="regMsg" class="msg err" role="alert"></div>
+  </section>
+
+  <section id="work" hidden>
+    <div class="progress">
+      <strong id="progText"></strong>
+      <div class="bar"><i id="progBar" style="width:0"></i></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="card">
+      <h2 id="pTitle"></h2>
+      <p id="pDesc"></p>
+      <label for="code">Your Java code (keep the class name <code>Main</code>)</label>
+      <textarea id="code" class="editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="actions">
+        <button id="runBtn">Run code</button>
+        <button id="resetBtn" class="ghost">Reset to original</button>
+      </div>
+      <div id="result" class="msg" role="status"></div>
+      <label>Output</label>
+      <pre id="output" class="out"></pre>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
